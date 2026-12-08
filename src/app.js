@@ -4,12 +4,36 @@ const healthRoutes = require("./routes/healthRoutes");
 const authRoutes = require("./routes/authRoutes");
 const applicationRoutes = require("./routes/applicationRoutes");
 const cookieParser = require('cookie-parser');
+const helmet = require('helmet')
+const cors = require('cors');
+
 
 const app = express();
 
-// Middleware
+const allowedOrigins = (
+    process.env.CORS_ORIGIN || 'http://localhost:5173'
+)
+    .split(',')
+    .map(origin => origin.trim().replace(/\/$/, ''));
+
+app.use(helmet());
+
+app.use(cors({
+    origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin.replace(/\/$/, ''))) {
+            return callback(null, true);
+        }
+
+        return callback(null, false);
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
+}));
+
 app.use(express.json());
 app.use(cookieParser());
+
+
 
 // test route
 app.use("/api/health", healthRoutes);

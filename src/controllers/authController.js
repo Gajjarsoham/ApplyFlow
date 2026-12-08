@@ -4,6 +4,22 @@ const { registerSchema } = require('../validations/authValidation');
 const jwt = require('jsonwebtoken');
 const { loginSchema } = require('../validations/authValidation')
 
+const getTokenMaxAge = (expiry) => {
+    const supportedExpiries = {
+        '15m': 15 * 60 * 1000,
+        '1h': 60 * 60 * 1000,
+        '7d': 7 * 24 * 60 * 60 * 1000
+    };
+
+    const maxAge = supportedExpiries[expiry];
+
+    if (!maxAge) {
+        throw new Error('Unsupported JWT_EXPIRES_IN value');
+    }
+
+    return maxAge;
+};
+
 const register = async (req, res, next) => {
     try {
         const result = registerSchema.safeParse(req.body);
@@ -105,13 +121,16 @@ const login = async (req, res, next) => {
             throw new Error('JWT_SECRET is not configured');
         }
 
+        const tokenExpiry = process.env.JWT_EXPIRES_IN || '15m';
+
         const token = jwt.sign(
             { sub: user._id.toString() },
             process.env.JWT_SECRET,
             {
-                expiresIn: process.env.JWT_EXPIRES_IN || '15m',
+                expiresIn: tokenExpiry,
                 issuer: 'applyflow',
-                audience: 'applyflow-api'
+                audience: 'applyflow-api',
+                algorithm: 'HS256'
             }
         );
 
@@ -120,7 +139,7 @@ const login = async (req, res, next) => {
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'lax',
             path: '/',
-            maxAge: 15 * 60 * 1000
+            maxAge: getTokenMaxAge(tokenExpiry)
         });
 
         return res.status(200).json({

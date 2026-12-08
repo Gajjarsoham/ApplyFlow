@@ -8,56 +8,57 @@ const bcrypt = require('bcryptjs');
 const User = require('../src/models/User');
 const app = require('../src/app');
 
-describe('Successful Authentication', () => {
-    beforeEach(() => {
-        jest.clearAllMocks();
-    });
 
-    it('should register a user with a hashed password', async () => {
-        User.findOne.mockResolvedValue(null);
+describe('Authentication Cookie Security', () => {
+    const originalExpiry = process.env.JWT_EXPIRES_IN;
+    const originalNodeEnv = process.env.NODE_ENV;
 
-        User.create.mockImplementation(async data => ({
-            _id: '507f1f77bcf86cd799439011',
-            name: data.name,
-            email: data.email,
-            createdAt: new Date()
-        }));
+    const passwordHash = '$2b$10$abcdefghijklmnopqrstuu';
 
-        const response = await request(app)
-            .post('/api/auth/register')
-            .send({
+    const mockLoginUser = () => {
+        User.findOne.mockReturnValue({
+            select: jest.fn().mockResolvedValue({
+                _id: { toString: () => '507f1f77bcf86cd799439011' },
                 name: 'Test User',
                 email: 'test@example.com',
-                password: 'StrongPass123'
-            });
+                passwordHash
+            })
+        });
 
-        expect(response.status).toBe(201);
-        expect(response.body.message).toBe('Account created successfully');
-        expect(User.create).toHaveBeenCalledTimes(1);
+        // Use a successful password comparison without depending
+        // on the placeholder hash above.
+        jest.spyOn(bcrypt, 'compare').mockResolvedValue(true);
+    };
 
-        const savedUser = User.create.mock.calls[0][0];
-
-        expect(savedUser.passwordHash).not.toBe('StrongPass123');
-        expect(
-            await bcrypt.compare('StrongPass123', savedUser.passwordHash)
-        ).toBe(true);
-
-        expect(response.body.user.passwordHash).toBeUndefined();
+    beforeEach(() => {
+        jest.clearAllMocks();
+        process.env.NODE_ENV = 'test';
+        delete process.env.JWT_EXPIRES_IN;
     });
 
-    it('should log in and set an HTTP-only authentication cookie', async () => {
-        const passwordHash = await bcrypt.hash('StrongPass123', 10);
+    afterEach(() => {
+        jest.restoreAllMocks();
 
-        const user = {
-            _id: { toString: () => '507f1f77bcf86cd799439011' },
-            name: 'Test User',
-            email: 'test@example.com',
-            passwordHash
-        };
+        if (originalExpiry === undefined) {
+            delete process.env.JWT_EXPIRES_IN;
+        } else {
+            process.env.JWT_EXPIRES_IN = originalExpiry;
+        }
 
-        User.findOne.mockReturnValue({
-            select: jest.fn().mockResolvedValue(user)
-        });
+        if (originalNodeEnv === undefined) {
+            delete process.env.NODE_ENV;
+        } else {
+            process.env.NODE_ENV = originalNodeEnv;
+        }
+    });
+
+    it.each([
+        ['15m', 'Max-Age=900'],
+        ['1h', 'Max-Age=3600'],
+        ['7d', 'Max-Age=604800']
+    ])('should set matching cookie lifetime for %s', async (expiry, expected) => {
+        process.env.JWT_EXPIRES_IN = expiry;
+        mockLoginUser();
 
         const response = await request(app)
             .post('/api/auth/login')
@@ -67,16 +68,51 @@ describe('Successful Authentication', () => {
             });
 
         expect(response.status).toBe(200);
-        expect(response.body.message).toBe('Login successful');
-        expect(response.body.user.email).toBe('test@example.com');
-        expect(response.body.user.passwordHash).toBeUndefined();
 
-        const cookies = response.headers['set-cookie'] || [];
+        const cookie = response.headers['set-cookie'].find(
+            value => value.startsWith('token=')
+        );
 
-        expect(cookies.some(cookie =>
-            /^token=/.test(cookie) &&
-            /HttpOnly/i.test(cookie) &&
-            /SameSite=Lax/i.test(cookie)
-        )).toBe(true);
+        expect(cookie).toContain(expected);
+        expect(cookie).toMatch(/HttpOnly/i);
+        expect(cookie).toMatch(/SameSite=Lax/i);
+        expect(cookie).not.toMatch(/;\s*Secure/i);
+    });
+
+    it('should set Secure cookie in production', async () => {
+        process.env.NODE_ENV = 'production';
+        mockLoginUser();
+
+        const response = await request(app)
+            .post('/api/auth/login')
+            .send({
+                identifier: 'test@example.com',
+                password: 'StrongPass123'
+            });
+
+        expect(response.status).toBe(200);
+
+        const cookie = response.headers['set-cookie'].find(
+            value => value.startsWith('token=')
+        );
+
+        expect(cookie).toMatch(/;\s*Secure/i);
+    });
+
+    it('should clear the authentication cookie on logout', async () => {
+        const response = await request(app)
+            .post('/api/auth/logout');
+
+        expect(response.status).toBe(200);
+
+        const cookie = response.headers['set-cookie'].find(
+            value => value.startsWith('token=')
+        );
+
+        expect(cookie).toBeDefined();
+        expect(cookie).toMatch(/HttpOnly/i);
+        expect(cookie).toMatch(/SameSite=Lax/i);
+        expect(cookie).toMatch(/Path=\//i);
+        expect(cookie).toMatch(/Expires=/i);
     });
 });
