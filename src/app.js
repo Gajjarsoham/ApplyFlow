@@ -1,5 +1,6 @@
-const errorHandler = require('./middlewares/errorHandler');
 const express = require("express");
+const errorHandler = require('./middlewares/errorHandler');
+const requestLogger = require('./middlewares/requestLogger');
 const healthRoutes = require("./routes/healthRoutes");
 const authRoutes = require("./routes/authRoutes");
 const applicationRoutes = require("./routes/applicationRoutes");
@@ -32,7 +33,7 @@ app.use(cors({
 
 app.use(express.json());
 app.use(cookieParser());
-
+app.use(requestLogger);
 
 // test route
 app.use("/api/health", healthRoutes);
