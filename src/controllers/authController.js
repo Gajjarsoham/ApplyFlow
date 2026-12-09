@@ -65,9 +65,10 @@ const register = async (req, res, next) => {
         });
 
     } catch (err) {
-        if (err.code === 11000 && err.keyPattern?.email) {
+        if (err.code === 11000) {
             return res.status(409).json({
-                mesage: 'An account with this eail already exists'
+                success: false,
+                message: 'An account with this name or email already exists.'
             });
         }
 

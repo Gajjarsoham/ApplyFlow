@@ -263,6 +263,13 @@ const deleteApplication = async (req, res, next) => {
             user: req.user.id,
         });
 
+        if (!application) {
+            return res.status(404).json({
+                success: false,
+                message: "Application not found."
+            });
+        }
+
         return res.status(200).json({
             success: true,
             message: "Application deleted successfully.",

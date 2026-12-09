@@ -86,7 +86,7 @@ describe('Application API', () => {
         expect(Application.create).not.toHaveBeenCalled();
     });
 
-    
+
     it('should list applications with pagination metadata', async () => {
         Application.countDocuments.mockResolvedValue(1);
 
@@ -179,7 +179,7 @@ describe('Application API', () => {
         expect(Application.find).not.toHaveBeenCalled();
     });
 
-    
+
     it('should delete an application belonging to the user', async () => {
         Application.findOneAndDelete.mockResolvedValue({
             _id: '507f1f77bcf86cd799439012',
@@ -234,7 +234,7 @@ describe('Application API', () => {
         }
     });
 
-    
+
     it('should forward unexpected application errors to the error handler', async () => {
         Application.countDocuments.mockRejectedValue(
             new Error('Simulated database failure with sensitive details')
@@ -257,6 +257,69 @@ describe('Application API', () => {
         expect(response.body.message).not.toContain(
             'Simulated database failure with sensitive details'
         );
+    });
+
+
+    it('should prevent users from accessing another user application', async () => {
+        Application.findOne.mockResolvedValue(null);
+
+        const response = await request(app)
+            .get('/api/applications/507f1f77bcf86cd799439012')
+            .set('Cookie', `token=${createToken()}`);
+
+        expect(response.status).toBe(404);
+        expect(response.body.message).toBe('Application not found.');
+
+        expect(Application.findOne).toHaveBeenCalledWith({
+            _id: '507f1f77bcf86cd799439012',
+            user: userId
+        });
+    });
+
+    it('should prevent users from updating another user application', async () => {
+        Application.findOneAndUpdate.mockResolvedValue(null);
+
+        const response = await request(app)
+            .patch('/api/applications/507f1f77bcf86cd799439012')
+            .set('Cookie', `token=${createToken()}`)
+            .send({
+                company: 'Unauthorized Company'
+            });
+
+        expect(response.status).toBe(404);
+        expect(response.body.message).toBe('Application not found.');
+
+        expect(Application.findOneAndUpdate).toHaveBeenCalledWith(
+            {
+                _id: '507f1f77bcf86cd799439012',
+                user: userId
+            },
+            {
+                $set: {
+                    company: 'Unauthorized Company'
+                }
+            },
+            {
+                new: true,
+                runValidators: true
+            }
+        );
+    });
+
+    it('should prevent users from deleting another user application', async () => {
+        Application.findOneAndDelete.mockResolvedValue(null);
+
+        const response = await request(app)
+            .delete('/api/applications/507f1f77bcf86cd799439012')
+            .set('Cookie', `token=${createToken()}`);
+
+        expect(response.status).toBe(404);
+        expect(response.body.message).toBe('Application not found.');
+
+        expect(Application.findOneAndDelete).toHaveBeenCalledWith({
+            _id: '507f1f77bcf86cd799439012',
+            user: userId
+        });
     });
 
 });

@@ -34,7 +34,6 @@ app.use(express.json());
 app.use(cookieParser());
 
 
-
 // test route
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
