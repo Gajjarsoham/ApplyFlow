@@ -3,6 +3,8 @@ const User = require('../models/User');
 const { registerSchema } = require('../validations/authValidation');
 const jwt = require('jsonwebtoken');
 const { loginSchema } = require('../validations/authValidation')
+const verifyGoogleIdToken = require('../services/googleAuthService');
+const setAuthCookie = require('../utils/authToken');
 
 const getTokenMaxAge = (expiry) => {
     const supportedExpiries = {
@@ -101,7 +103,7 @@ const login = async (req, res, next) => {
             ]
         }).select('+passwordHash');
 
-        if (!user) {
+        if (!user.passwordHash) {
             return res.status(401).json({
                 message: 'Invalid name/email or password'
             });
@@ -124,24 +126,7 @@ const login = async (req, res, next) => {
 
         const tokenExpiry = process.env.JWT_EXPIRES_IN || '15m';
 
-        const token = jwt.sign(
-            { sub: user._id.toString() },
-            process.env.JWT_SECRET,
-            {
-                expiresIn: tokenExpiry,
-                issuer: 'applyflow',
-                audience: 'applyflow-api',
-                algorithm: 'HS256'
-            }
-        );
-
-        res.cookie('token', token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
-            path: '/',
-            maxAge: getTokenMaxAge(tokenExpiry)
-        });
+        setAuthCookie(res, user._id);
 
         return res.status(200).json({
             message: 'Login successful',
@@ -158,6 +143,79 @@ const login = async (req, res, next) => {
     }
 }
 
+const googleLogin = async (req, res, next) => {
+    try {
+        const { idToken } = req.body;
+
+        if (!idToken || typeof idToken !== 'string') {
+            return res.status(400).json({
+                message: 'Google ID token is required'
+            });
+        }
+
+        if (!process.env.GOOGLE_CLIENT_ID) {
+            throw new Error('GOOGLE_CLIENT_ID is not configured');
+        }
+
+        let googleUser;
+
+        try {
+            googleUser = await verifyGoogleIdToken(idToken);
+        } catch (error) {
+            return res.status(401).json({
+                message: 'Invalid Google authentication token'
+            });
+        }
+
+        // Find an existing Google account
+        let user = await User.findOne({
+            googleId: googleUser.googleId
+        });
+
+        // Prevent automatic linking of existing password accounts
+        if (!user) {
+            const existingEmailUser = await User.findOne({
+                email: googleUser.email
+            });
+
+            if (existingEmailUser) {
+                return res.status(409).json({
+                    message: 'An account with this email already exists. Please log in using your existing method.'
+                });
+            }
+
+            // Create a new Google user
+            user = await User.create({
+                name: googleUser.name,
+                email: googleUser.email,
+                googleId: googleUser.googleId
+            });
+        }
+
+        // Create the normal ApplyFlow session
+        setAuthCookie(res, user._id);
+
+        return res.status(200).json({
+            message: 'Google login successful',
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email
+            }
+        });
+
+    } catch (err) {
+        if (err.code === 11000) {
+            return res.status(409).json({
+                message: 'An account with this information already exists.'
+            });
+        }
+
+        next(err);
+    }
+};
+
+
 const logout = async (req, res, next) => {
     res.clearCookie('token', {
         httpOnly: true,
@@ -171,4 +229,4 @@ const logout = async (req, res, next) => {
     });
 }
 
-module.exports = { register, login, logout };
+module.exports = { register, login, logout, googleLogin };
