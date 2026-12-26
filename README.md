@@ -6,18 +6,24 @@ ApplyFlow is a full-stack job application tracking platform built with **Node.js
 
 The project focuses on backend development, REST API design, authentication, security, database management, and frontend integration.
 
+## Live Demo & Repository
+
+🌐 **Live Application:** https://applyflow-b168.onrender.com
+
+💻 **GitHub Repository:** https://github.com/Gajjarsoham/ApplyFlow
+
 ---
 
 ## Features
 
 ### Authentication & Security
 - User registration and login.
-- Google OAuth authentication.
+- Google authentication using Google Identity Services.
 - JWT-based authentication using HTTP-only cookies.
 - Password hashing with bcrypt.
 - Protected API routes.
 - User-specific application access.
-- Login rate limiting.
+- Login and registration rate limiting.
 - HTTP security headers using Helmet.
 - CORS configuration.
 - Input validation using Zod.
@@ -44,6 +50,7 @@ The project focuses on backend development, REST API design, authentication, sec
 - Google Sign-In integration.
 - Dashboard for managing applications.
 - Application editing and status updates.
+- Drag-and-drop status management.
 - API integration with cookie-based authentication.
 
 ---
@@ -81,10 +88,12 @@ The project focuses on backend development, REST API design, authentication, sec
 | React Hot Toast | Notifications |
 | @hello-pangea/dnd | Drag-and-drop interactions |
 
-### Testing
+### Testing & Deployment
 
 - Jest
 - Supertest
+- Render
+- MongoDB Atlas
 
 ---
 
@@ -118,7 +127,7 @@ ApplyFlow/
 │   └── validations/             # Zod validation schemas
 │
 ├── tests/                       # Automated backend tests
-├── logs/                        # Application logs
+├── logs/                        # Application logs (generated)
 ├── server.js                    # Backend entry point
 ├── package.json
 ├── .env.example
@@ -136,7 +145,7 @@ Follow these instructions to run ApplyFlow locally.
 
 Make sure you have installed:
 
-- [Node.js](https://nodejs.org/) (Node.js 22 recommended)
+- [Node.js](https://nodejs.org/) (Node.js 22 or later)
 - [MongoDB](https://www.mongodb.com/) or MongoDB Atlas
 - npm
 - Git
@@ -145,9 +154,6 @@ Make sure you have installed:
 
 ```bash
 git clone https://github.com/Gajjarsoham/ApplyFlow.git
-```
-
-```bash
 cd ApplyFlow
 ```
 
@@ -160,8 +166,6 @@ npm install
 ### 3. Configure Environment Variables
 
 Create a `.env` file in the project root using `.env.example` as a reference.
-
-Configure your database connection and authentication credentials.
 
 Example:
 
@@ -177,15 +181,16 @@ JWT_EXPIRES_IN=15m
 GOOGLE_CLIENT_ID=your_google_client_id
 ```
 
-**Important:** These are example values. Check `.env.example` for the exact variables expected by your current backend configuration.
+Check `.env.example` for the exact variables expected by your current backend configuration.
 
 Never commit your `.env` file or expose your credentials publicly.
 
 ### 4. Install Frontend Dependencies
 
+From the project root:
+
 ```bash
-cd client
-npm install
+npm install --prefix client
 ```
 
 Create a `.env` file inside the `client` directory:
@@ -196,19 +201,20 @@ VITE_GOOGLE_CLIENT_ID=your_google_client_id
 
 The Google Client ID must match the one configured in the backend.
 
-### 5. Configure Google OAuth
+### 5. Configure Google Sign-In
 
 To enable Google Sign-In:
 
 1. Open the [Google Cloud Console](https://console.cloud.google.com/).
 2. Create or select a Google Cloud project.
-3. Configure OAuth consent screen and the required test users.
+3. Configure the OAuth consent screen and test users if required.
 4. Create an OAuth Client ID.
 5. Select **Web application** as the application type.
-6. Add the following authorized JavaScript origin:
+6. Add these authorized JavaScript origins:
 
 ```text
 http://localhost:5173
+https://applyflow-b168.onrender.com
 ```
 
 7. Add the Client ID to both environment files.
@@ -223,7 +229,7 @@ Start the backend in one terminal:
 npm run dev
 ```
 
-The backend runs at:
+Backend:
 
 ```text
 http://localhost:3000
@@ -236,7 +242,7 @@ cd client
 npm run dev
 ```
 
-The frontend runs at:
+Frontend:
 
 ```text
 http://localhost:5173
@@ -246,12 +252,58 @@ Keep both development servers running while using the application.
 
 ---
 
+## Production Deployment
+
+ApplyFlow is deployed using Render, with MongoDB Atlas as its cloud database.
+
+**Live URL:** https://applyflow-b168.onrender.com
+
+### Deployment Architecture
+
+- React frontend is built using Vite.
+- Express serves the production frontend and handles API requests.
+- MongoDB Atlas stores application and user data.
+- Render hosts the application.
+- Environment variables are used for production configuration.
+
+### Production Build
+
+From the project root:
+
+```bash
+npm install
+npm ci --prefix client --include=dev
+npm run build --prefix client
+```
+
+The generated frontend files are placed in:
+
+```text
+client/dist/
+```
+
+Render uses the following start command:
+
+```bash
+npm start
+```
+
+Production secrets and database credentials are configured through Render environment variables and are not stored in the repository.
+
+---
+
 ## API Documentation
 
-Base URL:
+Local development base URL:
 
 ```text
 http://localhost:3000/api
+```
+
+Production base URL:
+
+```text
+https://applyflow-b168.onrender.com/api
 ```
 
 ### Health Check
@@ -328,24 +380,7 @@ npm test -- --runInBand
 | Tests | 39 passed |
 | Failed Tests | 0 |
 
-Tests cover authentication, Google authentication, application management, and API behavior.
-
----
-
-## Production Build
-
-To generate the frontend production build:
-
-```bash
-cd client
-npm run build
-```
-
-The generated files are placed in:
-
-```text
-client/dist/
-```
+Tests cover authentication, Google authentication, application management, security, and API behavior.
 
 ---
 
@@ -372,7 +407,6 @@ Potential areas for further development:
 - Password reset and email verification.
 - Improved dashboard analytics.
 - Advanced application filtering.
-- Deployment with production environment configuration.
 - Frontend code splitting and performance optimization.
 - Additional integration and end-to-end tests.
 
@@ -385,13 +419,14 @@ This project helped me gain practical experience with:
 - Building RESTful APIs using Express.js.
 - Designing MongoDB schemas with Mongoose.
 - Implementing JWT authentication.
-- Integrating Google OAuth.
+- Integrating Google authentication.
 - Managing authentication through HTTP-only cookies.
 - Validating API requests using Zod.
 - Implementing CRUD operations and pagination.
 - Handling authorization and resource ownership.
 - Writing automated tests using Jest and Supertest.
 - Integrating a React frontend with a Node.js backend.
+- Deploying a full-stack application using Render and MongoDB Atlas.
 
 ---
 
