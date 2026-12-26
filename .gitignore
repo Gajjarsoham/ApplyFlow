@@ -2,5 +2,5 @@
 node_modules/
 # Application logs
 logs/
-*.logdist/
+*.log
 dist/

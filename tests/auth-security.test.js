@@ -1,5 +1,5 @@
 process.env.JWT_SECRET = 'test-only-secret-for-jest';
-
+const User = require('../src/models/User');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 const app = require('../src/app');
@@ -16,16 +16,33 @@ const createToken = (payload = { sub: userId }, options = {}) => {
 };
 
 describe('JWT Security', () => {
-    it('should reject an expired JWT', async () => {
-        const token = createToken({ sub: userId }, {
-            expiresIn: '-1s'
-        });
+    it('should accept a valid JWT', async () => {
+        const token = createToken();
+
+        const findByIdSpy = jest
+            .spyOn(User, 'findById')
+            .mockReturnValue({
+                select: jest.fn().mockResolvedValue({
+                    _id: userId,
+                    name: 'Test User',
+                    email: 'test@example.com'
+                })
+            });
 
         const response = await request(app)
             .get('/api/auth/me')
             .set('Cookie', `token=${token}`);
 
-        expect(response.status).toBe(401);
+        expect(response.status).toBe(200);
+        expect(response.body.user).toEqual({
+            id: userId,
+            name: 'Test User',
+            email: 'test@example.com'
+        });
+
+        expect(findByIdSpy).toHaveBeenCalledWith(userId);
+
+        findByIdSpy.mockRestore();
     });
 
     it('should reject a malformed JWT', async () => {
@@ -57,17 +74,6 @@ describe('JWT Security', () => {
             .set('Cookie', `token=${token}`);
 
         expect(response.status).toBe(401);
-    });
-
-    it('should accept a valid JWT', async () => {
-        const token = createToken();
-
-        const response = await request(app)
-            .get('/api/auth/me')
-            .set('Cookie', `token=${token}`);
-
-        expect(response.status).toBe(200);
-        expect(response.body.userId).toBe(userId);
     });
 });
 

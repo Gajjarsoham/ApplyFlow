@@ -1,4 +1,5 @@
 const express = require("express");
+const path = require('path');
 const errorHandler = require('./middlewares/errorHandler');
 const requestLogger = require('./middlewares/requestLogger');
 const healthRoutes = require("./routes/healthRoutes");
@@ -39,6 +40,22 @@ app.use(requestLogger);
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/applications", applicationRoutes);
+
+// Serve React frontend in production
+if (process.env.NODE_ENV === 'production') {
+    const clientDistPath = path.join(__dirname, '..', 'client', 'dist');
+
+    app.use(express.static(clientDistPath));
+
+    // Handle React frontend routes
+    app.use((req, res, next) => {
+        if (req.method !== 'GET' || req.path.startsWith('/api/')) {
+            return next();
+        }
+
+        res.sendFile(path.join(clientDistPath, 'index.html'));
+    });
+}
 
 // error handler
 app.use(errorHandler);
